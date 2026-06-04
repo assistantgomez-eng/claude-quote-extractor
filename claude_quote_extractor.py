@@ -30,7 +30,7 @@ import sys
 import unicodedata
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
-from typing import Optional, List, Tuple, Dict, Iterable
+from typing import Any, Dict, Iterable, Iterator, List, Optional, Tuple
 
 # ---------------------------------------------------------------------------
 # Defaults
@@ -156,7 +156,7 @@ def is_trivial(text: str, regexes: List[re.Pattern]) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def load_state(path: str) -> dict:
+def load_state(path: str) -> Dict[str, Any]:
     if os.path.exists(path):
         try:
             with open(path, encoding="utf-8") as f:
@@ -166,7 +166,7 @@ def load_state(path: str) -> dict:
     return {"seen_uuids": [], "last_run_iso": None, "last_max_ts": None}
 
 
-def save_state(path: str, state: dict) -> None:
+def save_state(path: str, state: Dict[str, Any]) -> None:
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     tmp = path + ".tmp"
     try:
@@ -204,7 +204,7 @@ def get_session_title(fp: str) -> Optional[str]:
     return None
 
 
-def iter_user_msgs(fp: str):
+def iter_user_msgs(fp: str) -> Iterator[Dict[str, Any]]:
     """Yield user-role messages from one jsonl session file."""
     try:
         with open(fp, encoding="utf-8") as f:
@@ -238,7 +238,7 @@ def collect_projects(
     min_len: float,
     trivial_regexes: List[re.Pattern],
     limit_sessions: Optional[int] = None,
-) -> Tuple[List[dict], dict]:
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     files: List[str] = []
     for d in project_dirs:
         files.extend(sorted(glob.glob(os.path.join(d, "**", "*.jsonl"), recursive=True)))
@@ -296,7 +296,7 @@ def collect_projects(
 # ---------------------------------------------------------------------------
 
 
-def get_session_meta_local_agent(companion_fp: str) -> dict:
+def get_session_meta_local_agent(companion_fp: str) -> Dict[str, Any]:
     """Load companion JSON metadata for a local-agent-mode session."""
     meta = {"title": None, "isArchived": None, "lastActivityAt": None}
     try:
@@ -310,7 +310,7 @@ def get_session_meta_local_agent(companion_fp: str) -> dict:
     return meta
 
 
-def iter_user_msgs_local_agent(fp: str):
+def iter_user_msgs_local_agent(fp: str) -> Iterator[Dict[str, Any]]:
     """Yield user-role messages from a local-agent audit.jsonl, streaming.
 
     Schema differences from project transcripts:
@@ -349,7 +349,7 @@ def collect_local_agent(
     min_len: float,
     trivial_regexes: List[re.Pattern],
     limit_sessions: Optional[int] = None,
-) -> Tuple[List[dict], dict]:
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
     """Walk local-agent-mode session directories under `root`.
 
     Expected layout::
@@ -469,7 +469,7 @@ def _norm_content(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip())
 
 
-def render_entries(entries: List[dict], tz: timezone, tz_label: str) -> str:
+def render_entries(entries: List[Dict[str, Any]], tz: timezone, tz_label: str) -> str:
     """Render entries grouped by date -> session -> message."""
     by_date_session = defaultdict(lambda: defaultdict(list))
     titles_by_session: Dict[str, Optional[str]] = {}
@@ -506,8 +506,8 @@ def render_entries(entries: List[dict], tz: timezone, tz_label: str) -> str:
 
 
 def render_local_agent_section_body(
-    entries: List[dict],
-    session_meta: Dict[str, dict],
+    entries: List[Dict[str, Any]],
+    session_meta: Dict[str, Dict[str, Any]],
     tz: timezone,
     tz_label: str,
 ) -> str:
@@ -597,8 +597,8 @@ def write_or_append_local_agent_per_month(
     user_name: str,
     section_heading: str,
     section_intro: str,
-    by_month: Dict[str, List[dict]],
-    session_meta: Dict[str, dict],
+    by_month: Dict[str, List[Dict[str, Any]]],
+    session_meta: Dict[str, Dict[str, Any]],
     tz: timezone,
     tz_label: str,
 ) -> Dict[str, str]:
@@ -635,7 +635,7 @@ def apply_local_agent(
     tz: timezone,
     tz_label: str,
     limit_sessions: Optional[int] = None,
-) -> dict:
+) -> Dict[str, Any]:
     """Local-agent source -> monthly files; dedup by uuid and by content."""
     state = load_state(state_path)
     seen_uuids = set(state.get("seen_uuids", []))

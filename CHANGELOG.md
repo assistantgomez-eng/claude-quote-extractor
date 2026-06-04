@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Test suite (pytest), CI (GitHub Actions), CONTRIBUTING, issue/PR templates, type hints on public functions.
+
 ## [1.0.0] - 2026-06-04
 
 Initial public release.
