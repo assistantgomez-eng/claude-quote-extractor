@@ -1,0 +1,48 @@
+# Byte-compiled / packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Testing / type-checking caches
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+.mypy_cache/
+.ruff_cache/
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+Icon?
+
+# Tool runtime state (per-user, not portable)
+.claude_quote_state.json
+
+# Backup files produced during local edits
+*.bak
+
+# Extracted-quote output (your own words; treat like a personal journal)
+my_quotes.md
+*_quotes.md
+*_quotes_pastlog_*.md
+past_logs/

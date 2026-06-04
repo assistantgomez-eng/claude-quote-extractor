@@ -1,0 +1,3 @@
+{"type":"user","uuid":"a1b2","sessionId":"abcd1234-...","timestamp":"2025-01-15T01:23:11Z","message":{"role":"user","content":"I'd rather you not summarize what you just did at the end of every response — I can read the diff. Just say what's left."}}
+{"type":"user","uuid":"c3d4","sessionId":"abcd1234-...","timestamp":"2025-01-15T01:25:42Z","message":{"role":"user","content":"<system-reminder>Tool call denied by user.</system-reminder>"}}
+{"type":"user","uuid":"e5f6","sessionId":"abcd1234-...","timestamp":"2025-01-15T02:02:08Z","message":{"role":"user","content":"For this repo, please default to integration tests against a real database — mocked tests have masked migration bugs for us before."}}

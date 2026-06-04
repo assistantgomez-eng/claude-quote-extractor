@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-claude-quote-extractor v0.1
+claude-quote-extractor v1.0.0
 
 Backfill user-role utterances from Claude Code / Claude Desktop transcripts
 into a markdown personal-quote database.
@@ -17,6 +17,8 @@ Use case:
 """
 
 from __future__ import annotations
+
+__version__ = "1.0.0"
 
 import argparse
 import glob
@@ -166,8 +168,17 @@ def load_state(path: str) -> dict:
 
 def save_state(path: str, state: dict) -> None:
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(state, f, ensure_ascii=False, indent=2)
+    tmp = path + ".tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(state, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
 
 
 # ---------------------------------------------------------------------------
@@ -740,6 +751,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ),
     )
     ap.add_argument(
+        "--version",
+        action="version",
+        version=f"%(prog)s {__version__}",
+    )
+    ap.add_argument(
         "--source",
         choices=["projects", "local-agent"],
         default="projects",
@@ -975,6 +991,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("[written paths]")
         for ym, p in sorted(result["written_paths"].items()):
             print(f"  - {ym}: {p}")
+        n_skipped = s["n_excluded_system"] + s["n_excluded_trivial"] + s["n_excluded_short"]
+        print()
+        print(f"Extracted: {result['n_written']} quotes ({n_skipped} skipped)")
         return 0
 
     # --- source=projects ---
@@ -1015,9 +1034,16 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("[dry-run] DB append skipped; stats only.")
         return 0
 
+    n_skipped = (
+        stats["n_excluded_system"]
+        + stats["n_excluded_trivial"]
+        + stats["n_excluded_short"]
+    )
+
     if not new_entries:
         print()
         print("nothing new to append (all uuids already seen).")
+        print(f"Extracted: 0 quotes ({n_skipped} skipped)")
         return 0
 
     if not args.output:
@@ -1051,6 +1077,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         args.db_soft_limit_bytes,
         os.path.dirname(output_file) or ".",
     )
+    print(f"Extracted: {len(new_entries)} quotes ({n_skipped} skipped)")
     return 0
 
 

@@ -2,9 +2,36 @@
 
 **Personal preference memory for AI assistants — stop repeating yourself.**
 
+*Not affiliated with Anthropic. This is an unofficial community tool.*
+
 Most people get tired of telling an AI the same thing over and over: their tone, their preferences, their workflow, the things they hate. This tool harvests your own past utterances from local Claude session transcripts and turns them into a personal values / preferences corpus you can feed back to the AI as context (system prompt, `CLAUDE.md`, retrieval, etc.). The assistant no longer needs to be told the same things twice.
 
 It is small, local, and append-only. It reads files you already have on disk.
+
+## Example: before / after
+
+**Before** — a few lines from `~/.claude/projects/.../<session-id>.jsonl` (illustrative; synthetic):
+
+```jsonl
+{"type":"user","uuid":"a1b2","sessionId":"abcd1234-...","timestamp":"2025-01-15T01:23:11Z","message":{"role":"user","content":"I'd rather you not summarize what you just did at the end of every response — I can read the diff. Just say what's left."}}
+{"type":"user","uuid":"c3d4","sessionId":"abcd1234-...","timestamp":"2025-01-15T01:25:42Z","message":{"role":"user","content":"<system-reminder>Tool call denied by user.</system-reminder>"}}
+{"type":"user","uuid":"e5f6","sessionId":"abcd1234-...","timestamp":"2025-01-15T02:02:08Z","message":{"role":"user","content":"For this repo, please default to integration tests against a real database — mocked tests have masked migration bugs for us before."}}
+```
+
+**After** — appended to `my_quotes.md`:
+
+```markdown
+### 2025-01-15
+#### session abcd1234...
+- [10:23 JST]
+  > I'd rather you not summarize what you just did at the end of every response — I can read the diff. Just say what's left.
+- [11:02 JST]
+  > For this repo, please default to integration tests against a real database — mocked tests have masked migration bugs for us before.
+```
+
+The middle entry is dropped on purpose: it begins with `<system-reminder>` and is treated as system noise rather than something you typed.
+
+> The same synthetic input and output are also available as runnable example files: see [`examples/sample_input.jsonl`](examples/sample_input.jsonl) and [`examples/sample_output.md`](examples/sample_output.md).
 
 ## Features
 
@@ -27,7 +54,7 @@ It is small, local, and append-only. It reads files you already have on disk.
 ## Installation
 
 ```bash
-git clone https://github.com/<your-user>/claude-quote-extractor.git
+git clone https://github.com/assistantgomez-eng/claude-quote-extractor.git
 cd claude-quote-extractor
 ```
 
@@ -55,6 +82,8 @@ python claude_quote_extractor.py \
 ```
 
 Scans `~/.claude/projects/**/*.jsonl`, filters, and appends a new dated section to `my_quotes.md`. The output file must exist beforehand.
+
+> The output markdown contains your own past utterances and is inherently personal — adding it (and any per-month split files) to `.gitignore` is recommended. See [Privacy & Data Handling](#privacy--data-handling) below.
 
 ### 3. Incremental run
 
@@ -108,9 +137,18 @@ Run `python claude_quote_extractor.py --help` for the full list.
 6. Render grouped by date and session into markdown and append.
 7. Update the state file with the newly seen UUIDs.
 
-## Privacy
+## Stability / Limitations
 
-All processing is local. The tool only reads files already on your machine, only writes to the paths you specify, and makes no network requests. Nothing is sent to any third party — including Anthropic.
+- **Unofficial, undocumented input formats.** Both `~/.claude/projects/**/*.jsonl` (Claude Code transcripts) and `local_<uuid>/audit.jsonl` + its sibling metadata JSON (Claude Desktop local-agent mode) are internal artifacts produced by Anthropic's clients. They are **not part of any public API and carry no compatibility guarantee** — fields can be renamed, restructured, or removed in any future Claude update without notice. Treat the parser here as best-effort against a moving target.
+- **Safe-skip on format mismatch.** When the tool encounters lines or files whose shape it doesn't recognise, it silently skips them rather than crashing. As a consequence, a perfectly successful run can legitimately finish with **"0 entries extracted"** if the upstream format has shifted. If a fresh run produces nothing new on a directory you know has new sessions, suspect a format change before assuming there is nothing to extract.
+
+## Privacy & Data Handling
+
+All processing is local and append-only. Concretely:
+
+- **What it reads**: only local transcript files already on your machine — `~/.claude/projects/**/*.jsonl` and, optionally, `local_<uuid>/audit.jsonl` files under a directory you point it at. Nothing else is opened.
+- **What it writes**: only the markdown output file(s) at the path you specify and a small state file (default `./.claude_quote_state.json`). Existing markdown is never rewritten, only appended to.
+- **What it does not send**: zero network requests. No telemetry, no analytics, no remote calls — not to Anthropic, not to any third party.
 
 The output is your own words. Treat the resulting markdown file as you would a personal journal: don't commit it to a public repo unless you want to.
 
