@@ -1,5 +1,7 @@
 # claude-quote-extractor
 
+[![CI](https://github.com/assistantgomez-eng/claude-quote-extractor/actions/workflows/ci.yml/badge.svg)](https://github.com/assistantgomez-eng/claude-quote-extractor/actions/workflows/ci.yml)
+
 **Personal preference memory for AI assistants — stop repeating yourself.**
 
 *Not affiliated with Anthropic. This is an unofficial community tool.*
