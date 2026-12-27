@@ -469,7 +469,25 @@ def _norm_content(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip())
 
 
-def render_entries(entries: List[Dict[str, Any]], tz: timezone, tz_label: str) -> str:
+# Match whole URLs before looking for addresses or tokens in their query strings.
+_SENSITIVE = re.compile(
+    r"(?P<url>\b(?:https?://|www\.)[^\s<>\"']*[^\s<>\"'.,;:!?)\]])"
+    r"|(?P<email>(?<![\w.+-])[\w.+-]+@[\w.-]+\.[a-z]{2,}\b)"
+    r"|(?P<token>\b(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-)[\w-]{8,}\b"
+    r"|\beyJ[\w-]+\.[\w-]+\.[\w-]+\b)"
+    r"|(?P<phone>(?<!\w)(?:\+?\d{1,3}[ .-]?)?(?:\(\d{2,4}\)|\d{2,4})[ .-]?\d{3,4}[ .-]?\d{4}(?!\w))",
+    re.IGNORECASE,
+)
+
+
+def redact_text(text: str) -> str:
+    """Mask common identifiers without changing message layout."""
+    return _SENSITIVE.sub(lambda match: f"[redacted-{match.lastgroup}]", text)
+
+
+def render_entries(
+    entries: List[Dict[str, Any]], tz: timezone, tz_label: str, *, redact: bool = False
+) -> str:
     """Render entries grouped by date -> session -> message."""
     by_date_session = defaultdict(lambda: defaultdict(list))
     titles_by_session: Dict[str, Optional[str]] = {}
@@ -483,8 +501,10 @@ def render_entries(entries: List[Dict[str, Any]], tz: timezone, tz_label: str) -
             date_key = "unknown-date"
             hm = "??:??"
         sid = e.get("sessionId") or "unknown-session"
-        titles_by_session[sid] = e.get("title")
-        by_date_session[date_key][sid].append((hm, e["content"].strip(), e.get("uuid")))
+        title = e.get("title")
+        titles_by_session[sid] = redact_text(title) if redact and title else title
+        text = e["content"].strip()
+        by_date_session[date_key][sid].append((hm, redact_text(text) if redact else text, e.get("uuid")))
 
     lines: List[str] = []
     for date_key in sorted(by_date_session.keys()):
@@ -635,6 +655,7 @@ def apply_local_agent(
     tz: timezone,
     tz_label: str,
     limit_sessions: Optional[int] = None,
+    redact: bool = False,
 ) -> Dict[str, Any]:
     """Local-agent source -> monthly files; dedup by uuid and by content."""
     state = load_state(state_path)
@@ -685,13 +706,23 @@ def apply_local_agent(
         "> Cross-session duplicates kept once with a note `(same text posted across N sessions)`.\n"
     )
 
+    # Mask after grouping so distinct messages never collapse into one.
+    session_meta = stats.get("session_meta", {})
+    if redact:
+        for entry in kept:
+            entry["content"] = redact_text(entry["content"])
+        session_meta = {
+            sid: {**meta, "title": redact_text(meta["title"]) if meta.get("title") else None}
+            for sid, meta in session_meta.items()
+        }
+
     written = write_or_append_local_agent_per_month(
         past_log_dir,
         user_name,
         section_heading,
         section_intro,
         by_month,
-        stats.get("session_meta", {}),
+        session_meta,
         tz,
         tz_label,
     )
@@ -749,6 +780,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
             "Extract user-role utterances from Claude transcripts into an "
             "append-only markdown personal-quote database."
         ),
+    )
+    ap.add_argument(
+        "--redact",
+        action="store_true",
+        help="Mask common emails, phones, URLs and tokens in new quotes and titles. Hide sample previews.",
     )
     ap.add_argument(
         "--version",
@@ -926,22 +962,25 @@ def main(argv: Optional[List[str]] = None) -> int:
                 f"trivial: {stats['n_excluded_trivial']} / "
                 f"short: {stats['n_excluded_short']}"
             )
-            if stats["skipped_examples"]:
+            if args.redact:
+                print("[redact] sample previews hidden.")
+            else:
+                if stats["skipped_examples"]:
+                    print()
+                    print("[skipped file samples]")
+                    for ex in stats["skipped_examples"]:
+                        print(f"  - {ex['file']} / {ex['error']}")
                 print()
-                print("[skipped file samples]")
-                for ex in stats["skipped_examples"]:
-                    print(f"  - {ex['file']} / {ex['error']}")
-            print()
-            print("[excluded samples (up to 8)]")
-            for ex in stats["excluded_examples"]:
-                print(f"  - ({ex['reason']}) {ex['text']}")
-            print()
-            print("[kept samples (up to 10)]")
-            for ex in stats["kept_examples"][:10]:
-                ts = format_local(ex["ts"], tz, tz_label)
-                title = ex.get("title") or "(no-title)"
-                print(f"  - [{ts}] \"{title}\" {ex['text'][:120]}")
-            print()
+                print("[excluded samples (up to 8)]")
+                for ex in stats["excluded_examples"]:
+                    print(f"  - ({ex['reason']}) {ex['text']}")
+                print()
+                print("[kept samples (up to 10)]")
+                for ex in stats["kept_examples"][:10]:
+                    ts = format_local(ex["ts"], tz, tz_label)
+                    title = ex.get("title") or "(no-title)"
+                    print(f"  - [{ts}] \"{title}\" {ex['text'][:120]}")
+                print()
             print("[dry-run] no files written.")
             return 0
 
@@ -960,6 +999,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             tz=tz,
             tz_label=tz_label,
             limit_sessions=args.limit_sessions,
+            redact=args.redact,
         )
         print("=== claude-quote-extractor --source=local-agent --apply ===")
         s = result["stats"]
@@ -1020,14 +1060,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     )
     print(f"seen uuids: {len(seen)} / new this run: {len(new_entries)}")
     print()
-    print("[excluded samples (up to 6)]")
-    for ex in stats["excluded_examples"][:6]:
-        print(f"  - ({ex['reason']}) {ex['text']}")
-    print()
-    print("[kept samples (up to 6)]")
-    for ex in stats["kept_examples"]:
-        ts = format_local(ex["ts"], tz, tz_label)
-        print(f"  - [{ts}] {ex['text']}")
+    if args.redact:
+        print("[redact] sample previews hidden.")
+    else:
+        print("[excluded samples (up to 6)]")
+        for ex in stats["excluded_examples"][:6]:
+            print(f"  - ({ex['reason']}) {ex['text']}")
+        print()
+        print("[kept samples (up to 6)]")
+        for ex in stats["kept_examples"]:
+            ts = format_local(ex["ts"], tz, tz_label)
+            print(f"  - [{ts}] {ex['text']}")
 
     if args.dry_run:
         print()
@@ -1051,7 +1094,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
     output_file = os.path.expanduser(args.output)
 
-    body = render_entries(new_entries, tz, tz_label)
+    body = render_entries(new_entries, tz, tz_label, redact=args.redact)
     section_heading = f"## past log ({args.user_name}, auto-collected)"
     section_intro = (
         "> Auto-collected by claude-quote-extractor. Filters: system/sidechain "

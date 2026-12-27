@@ -87,6 +87,14 @@ Scans `~/.claude/projects/**/*.jsonl`, filters, and appends a new dated section 
 
 > The output markdown contains your own past utterances and is inherently personal — adding it (and any per-month split files) to `.gitignore` is recommended. See [Privacy & Data Handling](#privacy--data-handling) below.
 
+### Optional redaction
+
+Add `--redact` to either source to mask common email addresses, phone numbers, HTTP(S) and www links, and tokens with recognizable prefixes (such as `sk-` or `ghp_`) or JWT structure. For example, `Email team@example.org` becomes `Email [redacted-email]`. Other markers are `[redacted-phone]`, `[redacted-url]` and `[redacted-token]`.
+
+The flag covers new quotes and session titles. It hides console samples, including dry-run previews, because a truncated sample can cut an address in half. Filtering and deduplication still use the original text.
+
+Review the result before sharing. Patterns can miss sensitive text or mask ordinary numbers. Names, file paths and session identifiers can still identify you. To export older quotes with redaction, use a fresh output file or directory and a separate `--state` file. Existing entries stay unchanged.
+
 ### 3. Incremental run
 
 Just run the same command again. The state file (default `./.claude_quote_state.json`) remembers which message UUIDs have already been emitted, so only new utterances are appended:
