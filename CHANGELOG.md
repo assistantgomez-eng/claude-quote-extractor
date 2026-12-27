@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `--redact` masks common email addresses, phone numbers, URLs and tokens in new quotes and session titles from both sources. It also hides console samples.
 - Test suite (pytest), CI (GitHub Actions), CONTRIBUTING, issue/PR templates, type hints on public functions.
 
 ## [1.0.0] - 2026-06-04
